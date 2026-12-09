@@ -2,7 +2,7 @@
 
 A fitness tracking web app for logging workouts, timing rest between sets, tracking personal records, and visualizing progress over time.
 
-**Live Demo:** https://kuyuh02.github.io/REPO-NAME/
+**Live Demo:** https://github.com/KuYuh02/FrontEndFitness
 
 FitTrack is a fully static app with no backend, database, or accounts. Workouts are stored in the browser (localStorage), so the site has no services to keep running. Built-in export and import let you back up your data or move it between devices.
 
