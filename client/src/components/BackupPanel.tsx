@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent } from 'react';
+import { Download, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { exportData, importData, clearAll } from '@/lib/storage';
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -74,37 +75,36 @@ export default function BackupPanel({ onChange }: { onChange: () => void }) {
   };
 
   return (
-    <section className="mt-10 border rounded-lg p-4 bg-gray-50">
-      <h2 className="text-lg font-semibold mb-1">Backup and restore</h2>
-      <p className="text-sm text-gray-600 mb-4">
-        Your workouts are stored only in this browser. Clearing browser data will erase them, and
-        they will not appear on other devices. Export a backup file to keep them safe or move them
-        to another device.
-      </p>
+    <section className="card mt-10 p-5 sm:p-6">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+          <ShieldCheck className="h-5 w-5" />
+        </span>
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Backup and restore</h2>
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">
+            Your workouts are stored only in this browser. Clearing browser data will erase them,
+            and they will not appear on other devices. Export a backup file to keep them safe or
+            move them to another device.
+          </p>
+        </div>
+      </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={handleExport}
-          className="bg-blue-600 text-white rounded px-4 py-2 text-sm font-medium hover:bg-blue-700"
-        >
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button onClick={handleExport} className="btn btn-primary">
+          <Download className="h-4 w-4" />
           Export backup
         </button>
-        <button
-          onClick={() => startImport('merge')}
-          className="bg-white border rounded px-4 py-2 text-sm font-medium hover:bg-gray-100"
-        >
+        <button onClick={() => startImport('merge')} className="btn btn-secondary">
+          <Upload className="h-4 w-4" />
           Import (merge)
         </button>
-        <button
-          onClick={() => startImport('replace')}
-          className="bg-white border rounded px-4 py-2 text-sm font-medium hover:bg-gray-100"
-        >
+        <button onClick={() => startImport('replace')} className="btn btn-secondary">
+          <Upload className="h-4 w-4" />
           Import (replace all)
         </button>
-        <button
-          onClick={handleClear}
-          className="bg-white border border-red-300 text-red-600 rounded px-4 py-2 text-sm font-medium hover:bg-red-50"
-        >
+        <button onClick={handleClear} className="btn btn-danger">
+          <Trash2 className="h-4 w-4" />
           Delete all data
         </button>
       </div>
@@ -120,7 +120,9 @@ export default function BackupPanel({ onChange }: { onChange: () => void }) {
       {message && (
         <p
           role="status"
-          className={`mt-3 text-sm ${message.type === 'ok' ? 'text-green-700' : 'text-red-700'}`}
+          className={`anim-pop-in mt-4 rounded-xl px-3.5 py-2.5 text-sm font-medium ${
+            message.type === 'ok' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+          }`}
         >
           {message.text}
         </p>

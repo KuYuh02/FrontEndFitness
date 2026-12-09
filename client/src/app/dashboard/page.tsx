@@ -2,15 +2,33 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { CalendarDays, CirclePlus, Dumbbell, Layers, Trash2, TrendingUp, Weight } from 'lucide-react';
 import BackupPanel from '@/components/BackupPanel';
-import { deleteWorkout, getWorkouts, loadSampleData, type Workout } from '@/lib/storage';
+import { getTotals, type Totals } from '@/lib/analytics';
+import { deleteWorkout, getWorkouts, loadSampleData, type Workout, type WorkoutSet } from '@/lib/storage';
+
+const EMPTY_TOTALS: Totals = { workouts: 0, sets: 0, volume: 0, last7Days: 0 };
+
+// Groups a workout's flat set list by exercise, keeping first-seen order.
+function groupByExercise(sets: WorkoutSet[]): { name: string; sets: WorkoutSet[] }[] {
+  const groups = new Map<string, { name: string; sets: WorkoutSet[] }>();
+  for (const set of sets) {
+    const key = set.exercise_name.toLowerCase();
+    const group = groups.get(key) ?? { name: set.exercise_name, sets: [] };
+    group.sets.push(set);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
 
 export default function Dashboard() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const [totals, setTotals] = useState<Totals>(EMPTY_TOTALS);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(() => {
     setWorkouts(getWorkouts());
+    setTotals(getTotals());
     setLoading(false);
   }, []);
 
@@ -37,72 +55,114 @@ export default function Dashboard() {
     }
   };
 
+  const stats = [
+    { label: 'Workouts', value: totals.workouts.toLocaleString(), Icon: Dumbbell },
+    { label: 'Total sets', value: totals.sets.toLocaleString(), Icon: Layers },
+    { label: 'Volume (lbs)', value: totals.volume.toLocaleString(), Icon: Weight },
+    { label: 'Last 7 days', value: totals.last7Days.toLocaleString(), Icon: CalendarDays },
+  ];
+
   return (
-    <main className="max-w-2xl mx-auto p-6">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
-      </div>
+    <main className="page">
+      <header className="anim-fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="page-title">Dashboard</h1>
+          <p className="page-subtitle">Your training at a glance.</p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/workouts/log" className="btn btn-primary">
+            <CirclePlus className="h-4 w-4" />
+            Log workout
+          </Link>
+          <Link href="/progress" className="btn btn-secondary">
+            <TrendingUp className="h-4 w-4" />
+            Progress
+          </Link>
+        </div>
+      </header>
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-8">
-        <Link
-          href="/workouts/log"
-          className="flex-1 bg-blue-600 text-white text-center rounded p-4 font-semibold hover:bg-blue-700"
-        >
-          + Log New Workout
-        </Link>
-        <Link
-          href="/progress"
-          className="flex-1 bg-purple-600 text-white text-center rounded p-4 font-semibold hover:bg-purple-700"
-        >
-          Personal Records
-        </Link>
-      </div>
+      <section className="stagger mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stats.map(({ label, value, Icon }) => (
+          <div key={label} className="card p-4">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <Icon className="h-4.5 w-4.5" />
+            </span>
+            <p className="mt-3 text-2xl font-bold tabular-nums text-slate-900">{value}</p>
+            <p className="text-xs font-medium text-slate-500">{label}</p>
+          </div>
+        ))}
+      </section>
 
-      <h2 className="text-xl font-semibold mb-4">Recent Workouts</h2>
+      <h2 className="mt-10 mb-4 text-xl font-semibold text-slate-900">Recent workouts</h2>
 
-      {loading && <p className="text-gray-500">Loading workouts...</p>}
+      {loading && <p className="text-slate-500">Loading workouts...</p>}
 
       {!loading && workouts.length === 0 && (
-        <div className="text-gray-500">
-          <p className="mb-3">No workouts logged yet. Start by logging your first workout!</p>
-          <button
-            onClick={handleLoadSample}
-            className="bg-white border rounded px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
-          >
-            Load sample data to explore the app
-          </button>
+        <div className="card anim-fade-up p-8 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <Dumbbell className="h-6 w-6" />
+          </span>
+          <p className="mt-4 font-semibold text-slate-900">No workouts logged yet</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Log your first workout, or load sample data to explore the app.
+          </p>
+          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+            <Link href="/workouts/log" className="btn btn-primary">
+              Log your first workout
+            </Link>
+            <button onClick={handleLoadSample} className="btn btn-secondary">
+              Load sample data
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="space-y-4">
+      <div className="stagger space-y-4">
         {workouts.map(workout => (
-          <div key={workout.id} className="border rounded-lg p-4 bg-white shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-lg font-semibold">{workout.name}</h3>
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-gray-500">
-                  {new Date(workout.date).toLocaleDateString()}
-                </span>
-                <button
-                  onClick={() => handleDelete(workout.id)}
-                  className="text-red-500 hover:text-red-700 text-sm font-medium"
-                >
-                  Delete
-                </button>
+          <article key={workout.id} className="card card-hover p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900">{workout.name}</h3>
+                <p className="text-xs font-medium text-slate-500">
+                  {new Date(workout.date).toLocaleDateString(undefined, {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                  {' - '}
+                  {workout.sets.length} sets
+                </p>
               </div>
+              <button
+                onClick={() => handleDelete(workout.id)}
+                className="btn btn-ghost rounded-lg p-2 text-slate-400 hover:text-rose-600"
+                aria-label={`Delete ${workout.name}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
             </div>
-            {workout.notes && <p className="text-gray-500 text-sm mb-3">{workout.notes}</p>}
-            <div className="space-y-1">
-              {workout.sets.map((set, index) => (
-                <div key={index} className="text-sm text-gray-700">
-                  <span className="font-medium">{set.exercise_name}</span>
-                  <span className="text-gray-500 ml-2">
-                    Set {set.set_number} - {set.reps} reps @ {set.weight} lbs
-                  </span>
+
+            {workout.notes && <p className="mt-2 text-sm text-slate-500">{workout.notes}</p>}
+
+            <div className="mt-4 space-y-3">
+              {groupByExercise(workout.sets).map(group => (
+                <div key={group.name}>
+                  <p className="text-sm font-semibold text-slate-800">{group.name}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {group.sets.map((set, index) => (
+                      <span
+                        key={index}
+                        className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium tabular-nums text-slate-700"
+                      >
+                        {set.reps} x {set.weight} lbs
+                      </span>
+                    ))}
+                  </div>
                 </div>
               ))}
             </div>
-          </div>
+          </article>
         ))}
       </div>
 

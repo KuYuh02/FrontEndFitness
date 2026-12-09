@@ -4,12 +4,13 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'FitTrack',
-  description: 'Track your workouts and PRs',
+  description: 'Track your workouts, rest timers, and progress',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#4f46e5',
 };
 
 export default function RootLayout({
@@ -19,9 +20,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>
+      <body className="min-h-screen">
         <Navbar />
-        {children}
+        <div className="pb-24 md:pb-0">{children}</div>
       </body>
     </html>
   );

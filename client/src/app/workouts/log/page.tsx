@@ -1,8 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Check, Layers, Plus, Save, Trash2, X } from 'lucide-react';
+import RestTimer from '@/components/RestTimer';
+import { getLastSet } from '@/lib/analytics';
+import { PRESETS, type Preset } from '@/lib/presets';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from '@/lib/settings';
 import { addExercise, addWorkout, getExercises, type Exercise, type WorkoutSet } from '@/lib/storage';
+import { useRestTimer } from '@/lib/useRestTimer';
 
 const BASE_GROUPS = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Other'];
 
@@ -20,7 +26,11 @@ function renumber(sets: WorkoutSet[]): WorkoutSet[] {
 export default function LogWorkout() {
   const router = useRouter();
 
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const timer = useRestTimer(settings.sound);
+
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [preset, setPreset] = useState<Preset | null>(null);
   const [workoutName, setWorkoutName] = useState('');
   const [notes, setNotes] = useState('');
   const [sets, setSets] = useState<WorkoutSet[]>([]);
@@ -36,7 +46,30 @@ export default function LogWorkout() {
 
   useEffect(() => {
     setExercises(getExercises());
+    setSettings(loadSettings());
   }, []);
+
+  const updateSettings = (next: Settings) => {
+    setSettings(next);
+    saveSettings(next);
+  };
+
+  // Choosing an exercise prefills reps and weight from the last time it was logged.
+  const chooseExercise = (name: string) => {
+    setSelectedExercise(name);
+    const last = name ? getLastSet(name) : null;
+    if (last) {
+      setReps(String(last.reps));
+      setWeight(String(last.weight));
+    }
+  };
+
+  const choosePreset = (next: Preset | null) => {
+    setPreset(next);
+    const isPresetName = PRESETS.some(p => p.name === workoutName);
+    if (next && (!workoutName.trim() || isPresetName)) setWorkoutName(next.name);
+    if (!next && isPresetName) setWorkoutName('');
+  };
 
   const addSet = () => {
     const repsNum = parseInt(reps);
@@ -57,8 +90,9 @@ export default function LogWorkout() {
         { exercise_name: selectedExercise, set_number: 0, reps: repsNum, weight: weightNum },
       ])
     );
-    setReps('');
-    setWeight('');
+    // Reps and weight stay filled in so repeating a set takes one tap.
+    if (settings.autoStart) timer.start(settings.restSeconds);
+    else timer.dismiss();
   };
 
   const removeSet = (index: number) => {
@@ -69,7 +103,7 @@ export default function LogWorkout() {
     try {
       const created = addExercise(customName, customGroup);
       setExercises(getExercises());
-      setSelectedExercise(created.name);
+      chooseExercise(created.name);
       setCustomName('');
       setShowCustom(false);
       setError('');
@@ -99,153 +133,249 @@ export default function LogWorkout() {
     }
   };
 
+  const setCount = (name: string) =>
+    sets.filter(s => s.exercise_name.toLowerCase() === name.toLowerCase()).length;
+
   return (
-    <main className="max-w-2xl mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">Log Workout</h1>
+    <main className="page max-w-3xl pb-56 md:pb-40">
+      <header className="anim-fade-up">
+        <h1 className="page-title">Log workout</h1>
+        <p className="page-subtitle">Pick a template or build your own, then add sets as you go.</p>
+      </header>
 
-      {error && <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{error}</div>}
-
-      {/* Workout Name */}
-      <div className="mb-4">
-        <label className="block text-sm font-medium mb-1">Workout Name</label>
-        <input
-          type="text"
-          placeholder="e.g. Push Day, Leg Day..."
-          value={workoutName}
-          onChange={e => setWorkoutName(e.target.value)}
-          className="w-full border rounded p-2"
-        />
-      </div>
-
-      {/* Notes */}
-      <div className="mb-6">
-        <label className="block text-sm font-medium mb-1">Notes (optional)</label>
-        <textarea
-          placeholder="How did the workout feel?"
-          value={notes}
-          onChange={e => setNotes(e.target.value)}
-          className="w-full border rounded p-2"
-          rows={2}
-        />
-      </div>
-
-      {/* Add Set */}
-      <div className="bg-gray-50 p-4 rounded-lg mb-6">
-        <h2 className="text-lg font-semibold mb-3">Add Set</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-          <div className="sm:col-span-1">
-            <label className="block text-sm font-medium mb-1">Exercise</label>
-            <select
-              value={selectedExercise}
-              onChange={e => setSelectedExercise(e.target.value)}
-              className="w-full border rounded p-2"
-            >
-              <option value="">Select exercise...</option>
-              {exercises.map(e => (
-                <option key={e.name} value={e.name}>
-                  {e.name} - {e.muscle_group}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Reps</label>
-            <input
-              type="number"
-              placeholder="10"
-              value={reps}
-              onChange={e => setReps(e.target.value)}
-              className="w-full border rounded p-2"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Weight (lbs)</label>
-            <input
-              type="number"
-              placeholder="135"
-              value={weight}
-              onChange={e => setWeight(e.target.value)}
-              className="w-full border rounded p-2"
-            />
-          </div>
-        </div>
-        <button
-          onClick={addSet}
-          className="w-full bg-blue-600 text-white rounded p-2 font-medium hover:bg-blue-700"
+      {error && (
+        <div
+          role="alert"
+          className="anim-pop-in mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
         >
-          Add Set
-        </button>
-
-        <button
-          onClick={() => setShowCustom(!showCustom)}
-          className="mt-3 text-sm text-blue-600 hover:underline"
-        >
-          {showCustom ? 'Cancel custom exercise' : "Can't find it? Add a custom exercise"}
-        </button>
-
-        {showCustom && (
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              placeholder="Exercise name"
-              value={customName}
-              onChange={e => setCustomName(e.target.value)}
-              className="border rounded p-2 sm:col-span-1"
-            />
-            <select
-              value={customGroup}
-              onChange={e => setCustomGroup(e.target.value)}
-              className="border rounded p-2"
-            >
-              {BASE_GROUPS.map(g => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={addCustomExercise}
-              className="bg-white border rounded p-2 font-medium hover:bg-gray-100"
-            >
-              Add exercise
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Sets List */}
-      {sets.length > 0 && (
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold mb-3">Sets Added</h2>
-          <div className="space-y-2">
-            {sets.map((set, index) => (
-              <div key={index} className="flex items-center justify-between bg-white border rounded p-3">
-                <div>
-                  <span className="font-medium">{set.exercise_name}</span>
-                  <span className="text-gray-500 text-sm ml-2">
-                    Set {set.set_number} - {set.reps} reps @ {set.weight} lbs
-                  </span>
-                </div>
-                <button
-                  onClick={() => removeSet(index)}
-                  className="text-red-500 hover:text-red-700 text-sm"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-          </div>
+          {error}
         </div>
       )}
 
-      {/* Submit */}
-      <button
-        onClick={submitWorkout}
-        disabled={loading}
-        className="w-full bg-green-600 text-white rounded p-3 font-semibold hover:bg-green-700 disabled:opacity-50"
-      >
-        {loading ? 'Saving...' : 'Save Workout'}
-      </button>
+      <div className="mt-8 space-y-5">
+        {/* Presets */}
+        <section className="card anim-fade-up p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+              <Layers className="h-4 w-4 text-indigo-600" />
+              Quick start
+            </h2>
+            {preset && (
+              <button onClick={() => choosePreset(null)} className="btn btn-ghost rounded-lg px-2.5 py-1.5 text-xs">
+                <X className="h-3.5 w-3.5" />
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {PRESETS.map(p => (
+              <button
+                key={p.id}
+                onClick={() => choosePreset(preset?.id === p.id ? null : p)}
+                aria-pressed={preset?.id === p.id}
+                className={`chip ${preset?.id === p.id ? 'chip-active' : ''}`}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+
+          {preset && (
+            <div key={preset.id} className="anim-pop-in mt-4">
+              <p className="text-sm text-slate-500">{preset.description}</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {preset.exercises.map(name => {
+                  const count = setCount(name);
+                  const active = selectedExercise.toLowerCase() === name.toLowerCase();
+                  return (
+                    <button
+                      key={name}
+                      onClick={() => chooseExercise(name)}
+                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium transition duration-150 active:scale-[0.97] ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-800'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
+                      }`}
+                    >
+                      <span>{name}</span>
+                      {count > 0 && (
+                        <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                          <Check className="h-3 w-3" />
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Details */}
+        <section className="card anim-fade-up p-5 sm:p-6" style={{ animationDelay: '0.05s' }}>
+          <div>
+            <label className="label" htmlFor="workout-name">
+              Workout name
+            </label>
+            <input
+              id="workout-name"
+              type="text"
+              placeholder="e.g. Push Day, Leg Day..."
+              value={workoutName}
+              onChange={e => setWorkoutName(e.target.value)}
+              className="field"
+            />
+          </div>
+          <div className="mt-4">
+            <label className="label" htmlFor="workout-notes">
+              Notes (optional)
+            </label>
+            <textarea
+              id="workout-notes"
+              placeholder="How did the workout feel?"
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              className="field resize-none"
+              rows={2}
+            />
+          </div>
+        </section>
+
+        {/* Add set */}
+        <section className="card anim-fade-up p-5 sm:p-6" style={{ animationDelay: '0.1s' }}>
+          <h2 className="text-base font-semibold text-slate-900">Add set</h2>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="col-span-2 sm:col-span-1">
+              <label className="label" htmlFor="exercise">
+                Exercise
+              </label>
+              <select
+                id="exercise"
+                value={selectedExercise}
+                onChange={e => chooseExercise(e.target.value)}
+                className="field"
+              >
+                <option value="">Select exercise...</option>
+                {exercises.map(e => (
+                  <option key={e.name} value={e.name}>
+                    {e.name} - {e.muscle_group}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="reps">
+                Reps
+              </label>
+              <input
+                id="reps"
+                type="number"
+                inputMode="numeric"
+                placeholder="10"
+                value={reps}
+                onChange={e => setReps(e.target.value)}
+                className="field"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="weight">
+                Weight (lbs)
+              </label>
+              <input
+                id="weight"
+                type="number"
+                inputMode="decimal"
+                placeholder="135"
+                value={weight}
+                onChange={e => setWeight(e.target.value)}
+                className="field"
+              />
+            </div>
+          </div>
+
+          <button onClick={addSet} className="btn btn-primary mt-4 w-full py-3">
+            <Plus className="h-4 w-4" />
+            Add set{settings.autoStart ? ' and start rest' : ''}
+          </button>
+
+          <button
+            onClick={() => setShowCustom(!showCustom)}
+            className="mt-3 cursor-pointer text-sm font-medium text-indigo-600 transition hover:text-indigo-800"
+          >
+            {showCustom ? 'Cancel custom exercise' : "Can't find it? Add a custom exercise"}
+          </button>
+
+          {showCustom && (
+            <div className="anim-pop-in mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <input
+                type="text"
+                placeholder="Exercise name"
+                value={customName}
+                onChange={e => setCustomName(e.target.value)}
+                className="field"
+              />
+              <select
+                value={customGroup}
+                onChange={e => setCustomGroup(e.target.value)}
+                className="field"
+              >
+                {BASE_GROUPS.map(g => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+              <button onClick={addCustomExercise} className="btn btn-secondary">
+                Add exercise
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Sets */}
+        {sets.length > 0 && (
+          <section className="card anim-fade-up p-5 sm:p-6">
+            <h2 className="text-base font-semibold text-slate-900">
+              Sets added <span className="text-slate-400">({sets.length})</span>
+            </h2>
+            <div className="mt-3 space-y-2">
+              {sets.map((set, index) => (
+                <div
+                  key={`${set.exercise_name}-${set.set_number}-${index}`}
+                  className="anim-pop-in flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div className="text-sm">
+                    <span className="font-semibold text-slate-800">{set.exercise_name}</span>
+                    <span className="ml-2 text-slate-500">
+                      Set {set.set_number} - {set.reps} reps @ {set.weight} lbs
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => removeSet(index)}
+                    className="btn btn-ghost rounded-lg p-1.5 text-slate-400 hover:text-rose-600"
+                    aria-label="Remove set"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <button
+          onClick={submitWorkout}
+          disabled={loading}
+          className="btn btn-success w-full py-3.5 text-base"
+        >
+          <Save className="h-4 w-4" />
+          {loading ? 'Saving...' : 'Save workout'}
+        </button>
+      </div>
+
+      <RestTimer timer={timer} settings={settings} onSettingsChange={updateSettings} />
     </main>
   );
 }

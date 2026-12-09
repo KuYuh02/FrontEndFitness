@@ -1,22 +1,46 @@
 # FitTrack - Workout Tracker
 
-A fitness tracking web app for logging workouts, tracking personal records, and visualizing progress over time.
+A fitness tracking web app for logging workouts, timing rest between sets, tracking personal records, and visualizing progress over time.
 
-**Live Demo:** https://kuyuh02.github.io/FitnessApp/
+**Live Demo:** https://kuyuh02.github.io/REPO-NAME/
 
-The app is fully static and has no backend, database, or accounts. Workouts are stored in the browser (localStorage), so the site has no services to keep running. Use the built-in export and import to back up data or move it between devices.
+FitTrack is a fully static app with no backend, database, or accounts. Workouts are stored in the browser (localStorage), so the site has no services to keep running. Built-in export and import let you back up your data or move it between devices.
+
+---
+
+## Screenshots
+
+### Home
+
+![FitTrack home page](docs/screenshots/home.png)
+
+### Log a workout
+
+Pick a preset, log sets with prefilled reps and weight, and let the rest timer count down between sets.
+
+![FitTrack workout logging page with a preset selected and the rest timer running](docs/screenshots/log-workout.png)
+
+### Progress
+
+A muscle balance radar compares your recent training with the previous period, alongside a weekly trend chart.
+
+![FitTrack progress page with a muscle balance radar chart and weekly trend](docs/screenshots/progress.png)
 
 ---
 
 ## Features
 
-- **Workout logging** - exercises, sets, reps, and weight, plus custom exercises
-- **Workout history** - view and delete past workouts on the dashboard
-- **Personal records** - best lift per exercise, computed from your history
-- **Progress charts** - weight over time per exercise (Recharts)
+- **Workout logging** - exercises, sets, reps, and weight, with support for custom exercises
+- **Preset workouts** - Push, Pull, Legs, Upper, Lower, Full Body, and Arms templates that fill in the workout name and list the exercises to hit
+- **Smart prefill** - picking an exercise fills in your last logged reps and weight, and values stay filled in so repeating a set takes one tap
+- **Rest timer** - starts automatically after each set (3 minutes by default), with quick-pick and custom durations, +/- 30 second adjustments, skip, and a countdown in the browser tab title
+- **Rest alerts** - an on-screen notification when the timer reaches zero, plus an optional sound
+- **Progress overview** - a muscle balance radar chart that compares the last 4 or 12 weeks against the previous period (by sets or volume), and a 12-week trend chart
+- **Personal records** - best lift per exercise, computed from your history, with a weight-over-time chart for each exercise
+- **Dashboard** - summary stats and a history of past workouts, grouped by exercise
 - **Backup and restore** - export all data to a JSON file; import by merging or replacing
 - **Sample data** - one click to load demo workouts and explore the charts
-- **Mobile responsive**
+- **Responsive design** - top navigation on desktop and a bottom tab bar on mobile, with motion that respects reduced-motion settings
 
 ---
 
@@ -24,10 +48,12 @@ The app is fully static and has no backend, database, or accounts. Workouts are 
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 16 (static export), TypeScript, Tailwind CSS |
-| Storage | Browser localStorage, with JSON export/import |
+| Framework | Next.js 16 (static export), React 19, TypeScript |
+| Styling | Tailwind CSS 4 |
 | Charts | Recharts |
-| Hosting | GitHub Pages (deployed by GitHub Actions) |
+| Icons | lucide-react |
+| Storage | Browser localStorage, with JSON export and import |
+| Hosting | GitHub Pages, deployed by GitHub Actions |
 
 ---
 
@@ -43,7 +69,31 @@ npm run dev
 
 Open http://localhost:3000.
 
-To produce the static site: `npm run build` writes plain files to `client/out`.
+To produce the static site, run `npm run build`. The output is written to `client/out` as plain HTML, CSS, and JavaScript.
+
+---
+
+## Project Structure
+
+```
+docs/screenshots          README images
+client/src
+  app/
+    page.tsx              Landing page
+    dashboard/            Stats and workout history
+    workouts/log/         Workout logging, presets, rest timer
+    progress/             Radar chart, trends, personal records
+  components/
+    Navbar.tsx            Top and bottom navigation
+    RestTimer.tsx         Rest timer dock, settings, and completion alert
+    BackupPanel.tsx       Export, import, and delete data
+  lib/
+    storage.ts            localStorage persistence, validation, export/import
+    analytics.ts          Totals, muscle balance, and weekly trend calculations
+    presets.ts            Preset workout definitions
+    settings.ts           Rest timer preferences
+    useRestTimer.ts       Timestamp-based countdown hook
+```
 
 ---
 
@@ -57,15 +107,17 @@ The workflow sets `NEXT_PUBLIC_BASE_PATH` to the repository name so the site wor
 
 ---
 
-## Data and backups
+## Data and Backups
 
 Data lives only in the browser it was entered in. Clearing site data erases it, and it does not sync across devices. The backup file is a JSON document containing your workouts and custom exercises. Importing with "merge" adds workouts that are not already present (matched by workout ID); "replace" overwrites everything in the current browser.
 
+Rest timer preferences are stored separately on the device and are not part of backups.
+
 ---
 
-## Previous version
+## Previous Version
 
-An earlier full-stack version (Express API, PostgreSQL on Supabase, Clerk authentication) is preserved on the `full-stack-version` branch.
+An earlier full-stack version (Express API, PostgreSQL on Supabase, Clerk authentication) is preserved in the original repository: https://github.com/KuYuh02/FitnessApp
 
 ---
 
